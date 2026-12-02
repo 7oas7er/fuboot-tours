@@ -3759,6 +3759,9 @@ DEF	HarbourEntry Transform {
 
 
 # Set the informationcenters
+# Anchored near the pre-SpawnMargin seabed height (835). InnerKuppel in
+# infocenter.wrl is Switch'd off so Hoehe 930 (SpawnMargin) does not sit
+# just outside a solid shell that steals HUD TouchSensor picks.
 
 DEF InfoCenters Transform {
 	translation 0 835 0
