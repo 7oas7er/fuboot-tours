@@ -18,3 +18,17 @@ test("play pages exist under site/vrml", () => {
   readFileSync(join(root, "site", "vrml", "play-opensea.html"), "utf8");
   readFileSync(join(root, "site", "vrml", "harbour", "play.html"), "utf8");
 });
+
+test("open-sea play page exposes a debug HUD toggle", () => {
+  const html = readFileSync(join(root, "site", "vrml", "play-opensea.html"), "utf8");
+  assert.match(html, /id="debug-toggle"/);
+  assert.match(html, /id="debug-panel"/);
+  assert.match(html, /fubootDebugWanted/);
+});
+
+test("welt.wrl wires debug ambient + Navigator set_debug", () => {
+  const wrl = readFileSync(join(root, "site", "vrml", "welt.wrl"), "utf8");
+  assert.match(wrl, /DEF DebugAmbient DirectionalLight/);
+  assert.match(wrl, /eventIn SFBool set_debug/);
+  assert.match(wrl, /window\.fubootDebug/);
+});
