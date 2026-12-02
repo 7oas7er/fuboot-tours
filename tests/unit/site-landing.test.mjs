@@ -23,7 +23,9 @@ test("open-sea play page exposes a debug HUD toggle", () => {
   const html = readFileSync(join(root, "site", "vrml", "play-opensea.html"), "utf8");
   assert.match(html, /id="debug-toggle"/);
   assert.match(html, /id="debug-panel"/);
+  assert.match(html, /id="debug-copy"/);
   assert.match(html, /fubootDebugWanted/);
+  assert.match(html, /fubootDebugLog/);
 });
 
 test("welt.wrl wires debug ambient + Navigator set_debug", () => {
@@ -33,4 +35,8 @@ test("welt.wrl wires debug ambient + Navigator set_debug", () => {
   assert.match(wrl, /window\.fubootDebug/);
   assert.match(wrl, /DEF UntergrundMaterial Material/);
   assert.match(wrl, /myUntergrundMaterial\.emissiveColor/);
+  assert.match(wrl, /insideMesh/);
+  assert.match(wrl, /fwdX/);
+  assert.match(wrl, /rotAxisX/);
+  assert.match(wrl, /fubootDebugLog/);
 });
