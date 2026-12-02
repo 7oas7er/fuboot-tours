@@ -1767,8 +1767,10 @@ DEF Untergrund Transform {
       appearance Appearance {
         material DEF UntergrundMaterial Material {
           diffuseColor 0.125 0.125 0.0706
-          ambientIntensity 0
-          emissiveColor 0 0 0
+          # Harbour-like floor fill so the sphere reads with Debug off.
+          # Debug bumps these higher (+ DebugAmbient); set_debug restores these.
+          ambientIntensity 0.35
+          emissiveColor 0.06 0.09 0.04
           specularColor 0.00627 0.00627 0.00353
           shininess 0.287
           transparency 0
@@ -4392,15 +4394,15 @@ DEF Navigator Script {
 		try {
 			myDebugAmbient.on = debugOn;
 		} catch (e) {}
-		// Seabed Material ambientIntensity is 0, so fill lights barely show it —
-		// mild emissive (+ ambient bump) makes the sphere readable in debug.
+		// Normal mode keeps a harbour-like seabed glow; debug strengthens it
+		// (and turns on DebugAmbient). Turning debug off restores the mild defaults.
 		try {
 			if (debugOn) {
 				myUntergrundMaterial.emissiveColor = new SFColor(0.14, 0.22, 0.16);
 				myUntergrundMaterial.ambientIntensity = 0.55;
 			} else {
-				myUntergrundMaterial.emissiveColor = new SFColor(0, 0, 0);
-				myUntergrundMaterial.ambientIntensity = 0;
+				myUntergrundMaterial.emissiveColor = new SFColor(0.06, 0.09, 0.04);
+				myUntergrundMaterial.ambientIntensity = 0.35;
 			}
 		} catch (e) {}
 		try {
