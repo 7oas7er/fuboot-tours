@@ -113,7 +113,7 @@
 <body>
   <x3d-canvas
     id="world"
-    src="welt.wrl?v=dbg-metrics1"
+    src="welt.wrl?v=dbg-spawn1"
     contentScale="1"
     update="always"
     cache="false"
@@ -167,24 +167,26 @@
 
     function formatDebugText(d) {
       if (!d || !d.on) return "waiting for Navigator…";
+      const aboveSafety = (typeof d.aboveSafety === "number") ? d.aboveSafety : d.clearance;
       return [
-        `clearance  ${fmt(d.clearance, 1)}  (safety plane; MinClearance ${fmt(d.minClearance, 0)})`,
-        `meshDist   ${fmt(d.meshDist, 1)}  (hoehe − floor; <0 = inside mesh)`,
-        `hoehe/floor ${fmt(d.hoehe, 1)} / ${fmt(d.floor, 1)}`,
-        `speed      cmd ${fmt(d.speedCmd, 5)}  act ${fmt(d.speedAct, 5)}`,
-        `turn       cmd ${fmt(d.turnCmd, 5)}  act ${fmt(d.turnAct, 5)}`,
-        `diveBias   ${fmt(d.diveBias, 4)}  neigungCmd ${fmt(d.neigungCmd, 5)}`,
-        `courseLock ${d.idle ? "ON" : "off"}`,
-        `nadir      ${fmt(d.nadirX, 4)} ${fmt(d.nadirY, 4)} ${fmt(d.nadirZ, 4)}`,
-        `forward    ${fmt(d.fwdX, 4)} ${fmt(d.fwdY, 4)} ${fmt(d.fwdZ, 4)}`,
-        `pos        ${fmt(d.posX, 1)} ${fmt(d.posY, 1)} ${fmt(d.posZ, 1)}`,
-        `rotAxis    ${fmt(d.rotAxisX, 4)} ${fmt(d.rotAxisY, 4)} ${fmt(d.rotAxisZ, 4)}`,
-        `rotAngle   ${fmt(d.rotAngleDeg, 2)}°`,
+        `meshDist     ${fmt(d.meshDist, 1)}  (above seabed mesh; <0 = INSIDE)`,
+        `aboveSafety  ${fmt(aboveSafety, 1)}  (above floor+MinClearance; 0 = on clamp plane)`,
+        `hoehe/floor  ${fmt(d.hoehe, 1)} / ${fmt(d.floor, 1)}`,
+        `margins      MinClearance ${fmt(d.minClearance, 0)}  SpawnMargin ${fmt(d.spawnMargin, 0)}`,
+        `speed        cmd ${fmt(d.speedCmd, 5)}  act ${fmt(d.speedAct, 5)}`,
+        `turn         cmd ${fmt(d.turnCmd, 5)}  act ${fmt(d.turnAct, 5)}`,
+        `diveBias     ${fmt(d.diveBias, 4)}  neigungCmd ${fmt(d.neigungCmd, 5)}`,
+        `courseLock   ${d.idle ? "ON" : "off"}`,
+        `nadir        ${fmt(d.nadirX, 4)} ${fmt(d.nadirY, 4)} ${fmt(d.nadirZ, 4)}`,
+        `forward      ${fmt(d.fwdX, 4)} ${fmt(d.fwdY, 4)} ${fmt(d.fwdZ, 4)}`,
+        `pos          ${fmt(d.posX, 1)} ${fmt(d.posY, 1)} ${fmt(d.posZ, 1)}`,
+        `rotAxis      ${fmt(d.rotAxisX, 4)} ${fmt(d.rotAxisY, 4)} ${fmt(d.rotAxisZ, 4)}`,
+        `rotAngle     ${fmt(d.rotAngleDeg, 2)}°`,
         d.insideMesh
           ? "INSIDE MESH (backfaces culled → void)"
           : d.clamped
             ? "FLOOR CONTACT / CLAMP ACTIVE"
-            : "floor    clear",
+            : "floor      clear",
       ].join("\n");
     }
 

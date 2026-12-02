@@ -39,4 +39,13 @@ test("welt.wrl wires debug ambient + Navigator set_debug", () => {
   assert.match(wrl, /fwdX/);
   assert.match(wrl, /rotAxisX/);
   assert.match(wrl, /fubootDebugLog/);
+  assert.match(wrl, /field SFFloat SpawnMargin 100/);
+  assert.match(wrl, /applySpawnMargin/);
+});
+
+test("open-sea debug HUD labels distinguish meshDist and aboveSafety", () => {
+  const html = readFileSync(join(root, "site", "vrml", "play-opensea.html"), "utf8");
+  assert.match(html, /aboveSafety/);
+  assert.match(html, /meshDist/);
+  assert.match(html, /SpawnMargin/);
 });

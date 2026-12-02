@@ -30,7 +30,7 @@ DEF UBoot Transform {
 		# HUD fixed on +Y radial (dive/rise = Hoehe). Forward/turn rotate
 		# SphereWorld beneath; craft stays parallel (no pitch-tilt).
 		DEF HUD Transform {
-  			translation 0 835 0
+  			translation 0 930 0
 			rotation 1 0 0 -0.3
 			
 			children [
@@ -4134,8 +4134,10 @@ DEF Navigator Script {
 	field SFFloat aktuelleNeigung 0
 	field SFFloat alteNeigung 0
 	field SFFloat gesamtNeigung 0
-	field SFFloat Hoehe 835
-	field SFVec3f Position 0 835 0
+	field SFFloat Hoehe 930
+	field SFVec3f Position 0 930 0
+	# Extra headroom at spawn only (play clamp still uses MinClearance alone).
+	field SFFloat SpawnMargin 100
 	field MFVec3f seabedPts [
 		-15.20 -979.97 15.20, -207.14 -1011.76 3.50, -205.15 -1021.81 -36.05,
 		-189.16 -1025.88 -77.04, -164.75 -1017.95 -117.25, -138.72 -996.02 -153.48,
@@ -4346,6 +4348,7 @@ DEF Navigator Script {
 		basePitch = new SFRotation(1, 0, 0, -0.3);
 		myHUD.set_rotation = basePitch;
 		ensureAboveSeabed();
+		applySpawnMargin();
 		Position.y = Hoehe;
 		myHUD.set_translation = Position;
 		s = new MFFloat(-0.001, -0.0007, -0.0005, -0.0004, -0.00036, -0.00033, 0, 0.00033, 0.00036, 0.0004, 0.0005, 0.0007,  0.001);
@@ -4444,7 +4447,9 @@ DEF Navigator Script {
 			hoehe: Hoehe,
 			floor: floorR,
 			minClearance: MinClearance,
+			spawnMargin: SpawnMargin,
 			clearance: clearance,
+			aboveSafety: clearance,
 			meshDist: meshDist,
 			insideMesh: inside,
 			clamped: clamped,
@@ -5449,6 +5454,11 @@ DEF Navigator Script {
 	function ensureAboveSeabed() {
 		var floor = seabedRadius(radialUp()) + MinClearance;
 		if (Hoehe < floor) Hoehe = floor;
+	}
+	// Spawn only: start with comfortable headroom above the safety plane.
+	function applySpawnMargin() {
+		var target = seabedRadius(radialUp()) + MinClearance + SpawnMargin;
+		if (Hoehe < target) Hoehe = target;
 	}
 	function set_fraction (frac, tm) {
 		syncDebugWanted();
