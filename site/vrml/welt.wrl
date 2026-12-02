@@ -30,39 +30,47 @@ DEF UBoot Transform {
 		# HUD fixed on +Y radial (dive/rise = Hoehe). Forward/turn rotate
 		# SphereWorld beneath; craft stays parallel (no pitch-tilt).
 		DEF HUD Transform {
-  			translation 0 835 0
+  			translation 0 930 0
 			rotation 1 0 0 -0.3
 			
 			children [
 				
 
-				# Bow light: ahead + slightly down onto the seabed in front.
+				# Bow light: ahead + down onto the seabed in front (wider pool).
 				Transform {
 					translation	0 0 -2
   					children [
     					DEF Scheinwerfer SpotLight {
 							on TRUE
-							intensity 1
+							intensity 1.25
 							radius 2000
-							cutOffAngle 0.85
-							beamWidth 0.5
-							direction 0 -0.35 -1
+							cutOffAngle 1.05
+							beamWidth 0.75
+							direction 0 -0.55 -1
     					}
   					]
 				}
-				# Belly light: flood the floor under the craft (ambient stays dark).
+				# Belly light: flood the floor under and slightly ahead of the craft.
 				Transform {
-					translation	0 2 0
+					translation	0 -1 1
 					children [
     					DEF Scheinwerfer2 SpotLight {
 							on TRUE
-							intensity 1
+							intensity 1.25
 							radius 2000
-							cutOffAngle 1.4
-							beamWidth 1.0
-							direction 0 -1 0
+							cutOffAngle 1.5
+							beamWidth 1.2
+							direction 0 -1 -0.2
     					}
   					]
+				}
+				# Debug fill — off unless Navigator.set_debug / play-opensea toggle.
+				DEF DebugAmbient DirectionalLight {
+					on FALSE
+					intensity 0.55
+					ambientIntensity 1
+					color 0.75 0.9 0.85
+					direction 0.2 -1 0.15
 				}
 				# Der Blick aus dem HUD
 				DEF Kapitaen Transform {
@@ -1757,9 +1765,12 @@ DEF Untergrund Transform {
   children [
     Shape {
       appearance Appearance {
-        material Material {
+        material DEF UntergrundMaterial Material {
           diffuseColor 0.125 0.125 0.0706
-          ambientIntensity 0
+          # Always-on floor fill (stronger than harbour, weaker than debug).
+          # Debug bumps these higher (+ DebugAmbient); set_debug restores these.
+          ambientIntensity 0.45
+          emissiveColor 0.10 0.15 0.09
           specularColor 0.00627 0.00627 0.00353
           shininess 0.287
           transparency 0
@@ -3750,6 +3761,9 @@ DEF	HarbourEntry Transform {
 
 
 # Set the informationcenters
+# Anchored near the pre-SpawnMargin seabed height (835). InnerKuppel in
+# infocenter.wrl is Switch'd off so Hoehe 930 (SpawnMargin) does not sit
+# just outside a solid shell that steals HUD TouchSensor picks.
 
 DEF InfoCenters Transform {
 	translation 0 835 0
@@ -3879,6 +3893,7 @@ DEF Navigator Script {
 	eventIn SFFloat set_fraction
 	
 	eventIn	SFTime set_collision
+	eventIn SFBool set_debug
 	
 	# Geschwindigkeit
 	eventIn SFBool set_speed_1
@@ -4124,8 +4139,10 @@ DEF Navigator Script {
 	field SFFloat aktuelleNeigung 0
 	field SFFloat alteNeigung 0
 	field SFFloat gesamtNeigung 0
-	field SFFloat Hoehe 835
-	field SFVec3f Position 0 835 0
+	field SFFloat Hoehe 930
+	field SFVec3f Position 0 930 0
+	# Extra headroom at spawn only (play clamp still uses MinClearance alone).
+	field SFFloat SpawnMargin 100
 	field MFVec3f seabedPts [
 		-15.20 -979.97 15.20, -207.14 -1011.76 3.50, -205.15 -1021.81 -36.05,
 		-189.16 -1025.88 -77.04, -164.75 -1017.95 -117.25, -138.72 -996.02 -153.48,
@@ -4304,6 +4321,9 @@ DEF Navigator Script {
 	# HUD Knoten
 	field SFNode myHUD USE HUD
 	field SFNode myNav USE Nav
+	field SFNode myDebugAmbient USE DebugAmbient
+	field SFNode myUntergrundMaterial USE UntergrundMaterial
+	field SFBool debugOn FALSE
 	
 	# Hilfsvariablen
 	field SFRotation oldRot 0 0 0 0
@@ -4333,6 +4353,7 @@ DEF Navigator Script {
 		basePitch = new SFRotation(1, 0, 0, -0.3);
 		myHUD.set_rotation = basePitch;
 		ensureAboveSeabed();
+		applySpawnMargin();
 		Position.y = Hoehe;
 		myHUD.set_translation = Position;
 		s = new MFFloat(-0.001, -0.0007, -0.0005, -0.0004, -0.00036, -0.00033, 0, 0.00033, 0.00036, 0.0004, 0.0005, 0.0007,  0.001);
@@ -4366,6 +4387,118 @@ DEF Navigator Script {
 
 	function isOn(value) {
 		return (value == TRUE) || (value == true);
+	}
+
+	function set_debug(value) {
+		debugOn = isOn(value);
+		try {
+			myDebugAmbient.on = debugOn;
+		} catch (e) {}
+		// Normal mode keeps an always-on seabed glow; debug strengthens it
+		// (and turns on DebugAmbient). Turning debug off restores the defaults.
+		try {
+			if (debugOn) {
+				myUntergrundMaterial.emissiveColor = new SFColor(0.14, 0.22, 0.16);
+				myUntergrundMaterial.ambientIntensity = 0.55;
+			} else {
+				myUntergrundMaterial.emissiveColor = new SFColor(0.10, 0.15, 0.09);
+				myUntergrundMaterial.ambientIntensity = 0.45;
+			}
+		} catch (e) {}
+		try {
+			window.fubootDebugWanted = debugOn;
+		} catch (e) {}
+		if (!debugOn) {
+			try { window.fubootDebug = { on: false }; } catch (e) {}
+		}
+	}
+
+	function syncDebugWanted() {
+		try {
+			if (typeof window === 'undefined' || window.fubootDebugWanted === undefined)
+				return;
+			var want = isOn(window.fubootDebugWanted);
+			if (want != debugOn) set_debug(want);
+		} catch (e) {}
+	}
+
+	// Apply SFRotation to a vector (same convention as radialUp).
+	function rotateVec(rot, vx, vy, vz) {
+		var ux = rot.x, uy = rot.y, uz = rot.z;
+		var len = Math.sqrt(ux*ux + uy*uy + uz*uz);
+		if (len < 1e-8) return new SFVec3f(vx, vy, vz);
+		ux /= len; uy /= len; uz /= len;
+		var ca = Math.cos(rot.angle), sa = Math.sin(rot.angle);
+		var dot = ux*vx + uy*vy + uz*vz;
+		var cx = uy*vz - uz*vy, cy = uz*vx - ux*vz, cz = ux*vy - uy*vx;
+		return new SFVec3f(
+			vx*ca + cx*sa + ux*dot*(1-ca),
+			vy*ca + cy*sa + uy*dot*(1-ca),
+			vz*ca + cz*sa + uz*dot*(1-ca)
+		);
+	}
+
+	function publishDebug(floorR, clearance, clamped) {
+		if (!debugOn) return;
+		var nadir = radialUp();
+		// Bow forward in unrotated sphere frame (local -Z through oldRot).
+		var fwd = rotateVec(oldRot, 0, 0, -1);
+		var meshDist = Hoehe - floorR;
+		var inside = meshDist < 0;
+		var posX = nadir.x * Hoehe, posY = nadir.y * Hoehe, posZ = nadir.z * Hoehe;
+		var sample = {
+			t: Date.now(),
+			on: true,
+			hoehe: Hoehe,
+			floor: floorR,
+			minClearance: MinClearance,
+			spawnMargin: SpawnMargin,
+			clearance: clearance,
+			aboveSafety: clearance,
+			meshDist: meshDist,
+			insideMesh: inside,
+			clamped: clamped,
+			speedCmd: Fahrtgeschwindigkeit,
+			speedAct: aktuelleGeschwindigkeit,
+			turnCmd: Ruderanschlag,
+			turnAct: aktuellesRuder,
+			diveBias: gesamtNeigung,
+			neigungCmd: Neigungswinkel,
+			idle: isOn(idle),
+			nadirX: nadir.x,
+			nadirY: nadir.y,
+			nadirZ: nadir.z,
+			fwdX: fwd.x,
+			fwdY: fwd.y,
+			fwdZ: fwd.z,
+			posX: posX,
+			posY: posY,
+			posZ: posZ,
+			rotAxisX: oldRot.x,
+			rotAxisY: oldRot.y,
+			rotAxisZ: oldRot.z,
+			rotAngleDeg: oldRot.angle * 180 / Math.PI
+		};
+		try {
+			window.fubootDebug = sample;
+			if (!window.fubootDebugLog) window.fubootDebugLog = [];
+			window.fubootDebugLog.push(sample);
+			if (window.fubootDebugLog.length > 60) window.fubootDebugLog.shift();
+			// Throttled console breadcrumb when inside / clamped.
+			if (inside || clamped) {
+				var now = Date.now();
+				if (!window._fubootDbgLogAt || now - window._fubootDbgLogAt > 1000) {
+					window._fubootDbgLogAt = now;
+					console.info('[FUBoot debug]',
+						inside ? 'INSIDE' : 'CLAMP',
+						'hoehe', Hoehe.toFixed(1),
+						'floor', floorR.toFixed(1),
+						'meshDist', meshDist.toFixed(1),
+						'nadir', nadir.x.toFixed(3), nadir.y.toFixed(3), nadir.z.toFixed(3),
+						'fwd', fwd.x.toFixed(3), fwd.y.toFixed(3), fwd.z.toFixed(3));
+				}
+			}
+		} catch (e) {}
 	}
 
 	function set_speed_clean() {
@@ -5327,8 +5460,14 @@ DEF Navigator Script {
 		var floor = seabedRadius(radialUp()) + MinClearance;
 		if (Hoehe < floor) Hoehe = floor;
 	}
+	// Spawn only: start with comfortable headroom above the safety plane.
+	function applySpawnMargin() {
+		var target = seabedRadius(radialUp()) + MinClearance + SpawnMargin;
+		if (Hoehe < target) Hoehe = target;
+	}
 	function set_fraction (frac, tm) {
-		
+		syncDebugWanted();
+
 		Fahrt.angle = aktuelleGeschwindigkeit;
 		aktuelleGeschwindigkeit = aktuelleGeschwindigkeit + 1/30*(Fahrtgeschwindigkeit - aktuelleGeschwindigkeit);
 
@@ -5365,11 +5504,16 @@ DEF Navigator Script {
 			}
 
 		
-			var nextHoehe = Hoehe - (gesamtNeigung*aktuelleGeschwindigkeit*1000);
-			Hoehe = clampDive(Hoehe, nextHoehe);
+			var floorR = seabedRadius(radialUp());
+			var floor = floorR + MinClearance;
+			var desired = Hoehe - (gesamtNeigung*aktuelleGeschwindigkeit*1000);
+			Hoehe = clampDive(Hoehe, desired);
 			ensureAboveSeabed();
 			Position.y = Hoehe;
 			myHUD.set_translation = Position;
+			var clearance = Hoehe - floor;
+			var clamped = (desired < Hoehe - 1e-4) || (clearance <= 1);
+			publishDebug(floorR, clearance, clamped);
 		}
 	}
 	"

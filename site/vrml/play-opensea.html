@@ -38,12 +38,82 @@
       color: #9ec27a;
       pointer-events: auto;
     }
+    .hud-chrome {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.5rem;
+      max-width: min(26rem, calc(100vw - 24px));
+    }
+    .hud-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.4rem;
+    }
+    .debug-toggle,
+    .debug-copy {
+      appearance: none;
+      margin: 0;
+      padding: 0.45rem 0.85rem;
+      border: 1px solid rgba(200, 212, 192, 0.45);
+      background: rgba(0, 0, 0, 0.72);
+      color: #c8d4c0;
+      font: inherit;
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+    .debug-toggle[aria-pressed="true"] {
+      border-color: #9ec27a;
+      color: #9ec27a;
+    }
+    .debug-copy {
+      display: none;
+    }
+    .debug-copy.is-on {
+      display: inline-block;
+    }
+    .debug-toggle:focus-visible,
+    .debug-copy:focus-visible {
+      outline: 2px solid #9ec27a;
+      outline-offset: 2px;
+    }
+    .debug-panel {
+      display: none;
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid rgba(200, 212, 192, 0.28);
+      font-family: ui-monospace, "Cascadia Code", Menlo, monospace;
+      font-size: 0.7rem;
+      line-height: 1.4;
+      white-space: pre;
+      pointer-events: none;
+      max-height: min(70vh, 28rem);
+      overflow: auto;
+    }
+    .debug-panel.is-on {
+      display: block;
+    }
+    .debug-panel.is-clamped {
+      border-color: #d4a04a;
+      color: #f0d9a8;
+    }
+    .debug-panel.is-inside {
+      border-color: #d46a6a;
+      color: #f0c0c0;
+    }
   </style>
 </head>
 <body>
   <x3d-canvas
     id="world"
-    src="welt.wrl"
+    src="welt.wrl?v=seabed-glow2"
     contentScale="1"
     update="always"
     cache="false"
@@ -52,14 +122,163 @@
     tabindex="0">
     <p>Loading FUBoot Tours open-sea world…</p>
   </x3d-canvas>
+  <div class="hud-chrome">
+    <div class="hud-actions">
+      <button
+        type="button"
+        class="debug-toggle"
+        id="debug-toggle"
+        aria-pressed="false"
+        aria-controls="debug-panel"
+        title="Toggle navigation debug overlay">
+        Debug
+      </button>
+      <button
+        type="button"
+        class="debug-copy"
+        id="debug-copy"
+        title="Copy current sample plus recent log to the clipboard"
+        hidden>
+        Copy data
+      </button>
+    </div>
+    <div class="debug-panel" id="debug-panel" hidden aria-live="polite"></div>
+  </div>
   <div class="hint" id="hint">Loading…</div>
   <script>
     const canvas = document.getElementById("world");
     const hint = document.getElementById("hint");
+    const debugToggle = document.getElementById("debug-toggle");
+    const debugCopy = document.getElementById("debug-copy");
+    const debugPanel = document.getElementById("debug-panel");
+
+    window.fubootDebugWanted = false;
+    window.fubootDebug = { on: false };
+    window.fubootDebugLog = [];
 
     function focusCanvas() {
       canvas.focus({ preventScroll: true });
     }
+
+    function fmt(n, digits) {
+      if (typeof n !== "number" || !Number.isFinite(n)) return "—";
+      return n.toFixed(digits);
+    }
+
+    function formatDebugText(d) {
+      if (!d || !d.on) return "waiting for Navigator…";
+      const aboveSafety = (typeof d.aboveSafety === "number") ? d.aboveSafety : d.clearance;
+      return [
+        `meshDist     ${fmt(d.meshDist, 1)}  (above seabed mesh; <0 = INSIDE)`,
+        `aboveSafety  ${fmt(aboveSafety, 1)}  (above floor+MinClearance; 0 = on clamp plane)`,
+        `hoehe/floor  ${fmt(d.hoehe, 1)} / ${fmt(d.floor, 1)}`,
+        `margins      MinClearance ${fmt(d.minClearance, 0)}  SpawnMargin ${fmt(d.spawnMargin, 0)}`,
+        `speed        cmd ${fmt(d.speedCmd, 5)}  act ${fmt(d.speedAct, 5)}`,
+        `turn         cmd ${fmt(d.turnCmd, 5)}  act ${fmt(d.turnAct, 5)}`,
+        `diveBias     ${fmt(d.diveBias, 4)}  neigungCmd ${fmt(d.neigungCmd, 5)}`,
+        `courseLock   ${d.idle ? "ON" : "off"}`,
+        `nadir        ${fmt(d.nadirX, 4)} ${fmt(d.nadirY, 4)} ${fmt(d.nadirZ, 4)}`,
+        `forward      ${fmt(d.fwdX, 4)} ${fmt(d.fwdY, 4)} ${fmt(d.fwdZ, 4)}`,
+        `pos          ${fmt(d.posX, 1)} ${fmt(d.posY, 1)} ${fmt(d.posZ, 1)}`,
+        `rotAxis      ${fmt(d.rotAxisX, 4)} ${fmt(d.rotAxisY, 4)} ${fmt(d.rotAxisZ, 4)}`,
+        `rotAngle     ${fmt(d.rotAngleDeg, 2)}°`,
+        d.insideMesh
+          ? "INSIDE MESH (backfaces culled → void)"
+          : d.clamped
+            ? "FLOOR CONTACT / CLAMP ACTIVE"
+            : "floor      clear",
+      ].join("\n");
+    }
+
+    function buildClipboardPayload() {
+      const current = window.fubootDebug;
+      const log = Array.isArray(window.fubootDebugLog) ? window.fubootDebugLog.slice(-60) : [];
+      const text = [
+        "FUBoot open-sea debug snapshot",
+        `url: ${location.href}`,
+        `copiedAt: ${new Date().toISOString()}`,
+        "",
+        "--- current ---",
+        formatDebugText(current),
+        "",
+        "--- json current ---",
+        JSON.stringify(current, null, 2),
+        "",
+        `--- log (last ${log.length} samples) ---`,
+        JSON.stringify(log),
+      ].join("\n");
+      return text;
+    }
+
+    async function copyDebugData() {
+      const payload = buildClipboardPayload();
+      try {
+        await navigator.clipboard.writeText(payload);
+        debugCopy.textContent = "Copied";
+        setTimeout(() => {
+          debugCopy.textContent = "Copy data";
+        }, 1200);
+      } catch (error) {
+        console.warn("[FUBoot] clipboard write failed, falling back", error);
+        const ta = document.createElement("textarea");
+        ta.value = payload;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          debugCopy.textContent = "Copied";
+        } catch (fallbackError) {
+          console.error("[FUBoot] copy failed", fallbackError);
+          debugCopy.textContent = "Copy failed";
+        }
+        document.body.removeChild(ta);
+        setTimeout(() => {
+          debugCopy.textContent = "Copy data";
+        }, 1500);
+      }
+      focusCanvas();
+    }
+
+    function setDebugEnabled(on) {
+      window.fubootDebugWanted = !!on;
+      debugToggle.setAttribute("aria-pressed", on ? "true" : "false");
+      debugToggle.textContent = on ? "Debug: on" : "Debug";
+      debugPanel.hidden = !on;
+      debugPanel.classList.toggle("is-on", on);
+      debugCopy.hidden = !on;
+      debugCopy.classList.toggle("is-on", on);
+      if (!on) {
+        debugPanel.classList.remove("is-clamped", "is-inside");
+        debugPanel.textContent = "";
+        window.fubootDebug = { on: false };
+        window.fubootDebugLog = [];
+      }
+      try {
+        const nav = canvas.browser?.currentScene?.getNamedNode?.("Navigator");
+        if (nav) nav.set_debug = on;
+      } catch (error) {
+        // window.fubootDebugWanted is polled each Bootsuhr tick as fallback.
+      }
+    }
+
+    function renderDebugPanel() {
+      const d = window.fubootDebug;
+      if (!window.fubootDebugWanted) return;
+      debugPanel.textContent = formatDebugText(d);
+      debugPanel.classList.toggle("is-inside", !!(d && d.insideMesh));
+      debugPanel.classList.toggle("is-clamped", !!(d && d.clamped && !d.insideMesh));
+    }
+
+    debugToggle.addEventListener("click", () => {
+      setDebugEnabled(debugToggle.getAttribute("aria-pressed") !== "true");
+      focusCanvas();
+    });
+    debugCopy.addEventListener("click", () => {
+      copyDebugData();
+    });
 
     canvas.addEventListener("pointerdown", focusCanvas);
     canvas.addEventListener("click", focusCanvas);
@@ -68,15 +287,23 @@
       focusCanvas();
       hint.innerHTML =
         "Open sea: hover the left strip for forward/back speed; hover the circular pad for turn + dive/rise. " +
-        "Click the pad to lock/unlock course. " +
+        "Click the pad to lock/unlock course. Debug + Copy data are top-right. " +
         '<a href="harbour/play.html">Harbour scavenger</a>';
       console.info("[FUBoot] welt.wrl ready");
+      if (new URLSearchParams(location.search).has("debug"))
+        setDebugEnabled(true);
     });
 
     canvas.addEventListener("error", (event) => {
       console.error("[FUBoot] X_ITE load error", event);
       hint.textContent = "Load error — see browser console for details.";
     });
+
+    function tick() {
+      renderDebugPanel();
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
   </script>
 </body>
 </html>
