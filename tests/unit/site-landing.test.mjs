@@ -35,6 +35,14 @@ test("welt.wrl wires debug ambient + Navigator set_debug", () => {
   assert.match(wrl, /window\.fubootDebug/);
   assert.match(wrl, /DEF UntergrundMaterial Material/);
   assert.match(wrl, /myUntergrundMaterial\.emissiveColor/);
+  // Always-on harbour-like seabed fill (weaker than debug).
+  assert.match(wrl, /emissiveColor 0\.06 0\.09 0\.04/);
+  assert.match(wrl, /ambientIntensity 0\.35/);
+  assert.match(wrl, /new SFColor\(0\.06,\s*0\.09,\s*0\.04\)/);
+  assert.match(wrl, /ambientIntensity = 0\.35/);
+  // Debug still strengthens the glow.
+  assert.match(wrl, /new SFColor\(0\.14,\s*0\.22,\s*0\.16\)/);
+  assert.match(wrl, /ambientIntensity = 0\.55/);
   assert.match(wrl, /insideMesh/);
   assert.match(wrl, /fwdX/);
   assert.match(wrl, /rotAxisX/);
@@ -58,5 +66,5 @@ test("Infocenter inner dome is switched off so spawn-above-dome keeps HUD contro
     assert.match(block, /Switch\s*\{\s*whichChoice\s+-1/s);
   }
   const html = readFileSync(join(root, "site", "vrml", "play-opensea.html"), "utf8");
-  assert.match(html, /welt\.wrl\?v=dbg-pick1/);
+  assert.match(html, /welt\.wrl\?v=seabed-glow1/);
 });
