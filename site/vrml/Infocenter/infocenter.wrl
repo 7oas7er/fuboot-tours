@@ -51,21 +51,29 @@ DEF Infomain Transform {
 				}
 			]
 		}
+		# Inner shell disabled: with open-sea SpawnMargin the camera sits just
+		# outside this tighter sphere (~928 at InfoCenters y=835), and its
+		# front faces steal HUD TouchSensor picks. Outer Kuppel still draws.
 		DEF InnerKuppel Transform	{
 			translation	0 0 0
 			scale 0.9 0.9 0.9
-			children [ 
-				Shape {
-					appearance
-					Appearance {
-		    			material
-						DEF MaterialInnerkuppel Material {
-							transparency 0.7	
+			children [
+				Switch {
+					whichChoice -1
+					choice [
+						Shape {
+							appearance
+							Appearance {
+		    					material
+								DEF MaterialInnerkuppel Material {
+									transparency 0.7	
+								}
+		    				}
+	    					geometry Sphere {
+								radius 2.9
+							}
 						}
-		    		}
-	    			geometry Sphere {
-						radius 2.9
-					}
+					]
 				}
 			]
 		}
@@ -169,21 +177,29 @@ DEF Infocenter Transform {
 				}
 			]
 		}
+		# Inner shell disabled: with open-sea SpawnMargin the camera sits just
+		# outside this tighter sphere (~928 at InfoCenters y=835), and its
+		# front faces steal HUD TouchSensor picks. Outer Kuppel still draws.
 		DEF InnerKuppel Transform	{
 			translation	0 0 0
 			scale 0.9 0.9 0.9
-			children [ 
-				Shape {
-					appearance
-					Appearance {
-		    			material
-						DEF MaterialInnerkuppel Material {
-							transparency 0.7	
+			children [
+				Switch {
+					whichChoice -1
+					choice [
+						Shape {
+							appearance
+							Appearance {
+		    					material
+								DEF MaterialInnerkuppel Material {
+									transparency 0.7	
+								}
+		    				}
+	    					geometry Sphere {
+								radius 2.9
+							}
 						}
-		    		}
-	    			geometry Sphere {
-						radius 2.9
-					}
+					]
 				}
 			]
 		}
@@ -284,21 +300,29 @@ DEF Infocenter2 Transform {
 				}
 			]
 		}
+		# Inner shell disabled: with open-sea SpawnMargin the camera sits just
+		# outside this tighter sphere (~928 at InfoCenters y=835), and its
+		# front faces steal HUD TouchSensor picks. Outer Kuppel still draws.
 		DEF InnerKuppel Transform	{
 			translation	0 0 0
 			scale 0.9 0.9 0.9
-			children [ 
-				Shape {
-					appearance
-					Appearance {
-		    			material
-						DEF MaterialInnerkuppel Material {
-							transparency 0.7	
+			children [
+				Switch {
+					whichChoice -1
+					choice [
+						Shape {
+							appearance
+							Appearance {
+		    					material
+								DEF MaterialInnerkuppel Material {
+									transparency 0.7	
+								}
+		    				}
+	    					geometry Sphere {
+								radius 2.9
+							}
 						}
-		    		}
-	    			geometry Sphere {
-						radius 2.9
-					}
+					]
 				}
 			]
 		}
@@ -399,21 +423,29 @@ DEF Infocenter3 Transform {
 				}
 			]
 		}
+		# Inner shell disabled: with open-sea SpawnMargin the camera sits just
+		# outside this tighter sphere (~928 at InfoCenters y=835), and its
+		# front faces steal HUD TouchSensor picks. Outer Kuppel still draws.
 		DEF InnerKuppel Transform	{
 			translation	0 0 0
 			scale 0.9 0.9 0.9
-			children [ 
-				Shape {
-					appearance
-					Appearance {
-		    			material
-						DEF MaterialInnerkuppel Material {
-							transparency 0.7	
+			children [
+				Switch {
+					whichChoice -1
+					choice [
+						Shape {
+							appearance
+							Appearance {
+		    					material
+								DEF MaterialInnerkuppel Material {
+									transparency 0.7	
+								}
+		    				}
+	    					geometry Sphere {
+								radius 2.9
+							}
 						}
-		    		}
-	    			geometry Sphere {
-						radius 2.9
-					}
+					]
 				}
 			]
 		}

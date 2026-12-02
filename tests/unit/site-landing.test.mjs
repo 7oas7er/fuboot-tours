@@ -49,3 +49,14 @@ test("open-sea debug HUD labels distinguish meshDist and aboveSafety", () => {
   assert.match(html, /meshDist/);
   assert.match(html, /SpawnMargin/);
 });
+
+test("Infocenter inner dome is switched off so spawn-above-dome keeps HUD controls", () => {
+  const wrl = readFileSync(join(root, "site", "vrml", "Infocenter", "infocenter.wrl"), "utf8");
+  const innerBlocks = wrl.split(/DEF InnerKuppel\b/);
+  assert.equal(innerBlocks.length - 1, 4);
+  for (const block of innerBlocks.slice(1)) {
+    assert.match(block, /Switch\s*\{\s*whichChoice\s+-1/s);
+  }
+  const html = readFileSync(join(root, "site", "vrml", "play-opensea.html"), "utf8");
+  assert.match(html, /welt\.wrl\?v=dbg-pick1/);
+});
