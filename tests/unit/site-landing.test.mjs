@@ -31,4 +31,6 @@ test("welt.wrl wires debug ambient + Navigator set_debug", () => {
   assert.match(wrl, /DEF DebugAmbient DirectionalLight/);
   assert.match(wrl, /eventIn SFBool set_debug/);
   assert.match(wrl, /window\.fubootDebug/);
+  assert.match(wrl, /DEF UntergrundMaterial Material/);
+  assert.match(wrl, /myUntergrundMaterial\.emissiveColor/);
 });
