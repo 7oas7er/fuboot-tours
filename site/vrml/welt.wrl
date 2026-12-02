@@ -36,31 +36,31 @@ DEF UBoot Transform {
 			children [
 				
 
-				# Bow light: ahead + slightly down onto the seabed in front.
+				# Bow light: ahead + down onto the seabed in front (wider pool).
 				Transform {
 					translation	0 0 -2
   					children [
     					DEF Scheinwerfer SpotLight {
 							on TRUE
-							intensity 1
+							intensity 1.25
 							radius 2000
-							cutOffAngle 0.85
-							beamWidth 0.5
-							direction 0 -0.35 -1
+							cutOffAngle 1.05
+							beamWidth 0.75
+							direction 0 -0.55 -1
     					}
   					]
 				}
-				# Belly light: flood the floor under the craft (ambient stays dark).
+				# Belly light: flood the floor under and slightly ahead of the craft.
 				Transform {
-					translation	0 2 0
+					translation	0 -1 1
 					children [
     					DEF Scheinwerfer2 SpotLight {
 							on TRUE
-							intensity 1
+							intensity 1.25
 							radius 2000
-							cutOffAngle 1.4
-							beamWidth 1.0
-							direction 0 -1 0
+							cutOffAngle 1.5
+							beamWidth 1.2
+							direction 0 -1 -0.2
     					}
   					]
 				}
@@ -1767,10 +1767,10 @@ DEF Untergrund Transform {
       appearance Appearance {
         material DEF UntergrundMaterial Material {
           diffuseColor 0.125 0.125 0.0706
-          # Harbour-like floor fill so the sphere reads with Debug off.
+          # Always-on floor fill (stronger than harbour, weaker than debug).
           # Debug bumps these higher (+ DebugAmbient); set_debug restores these.
-          ambientIntensity 0.35
-          emissiveColor 0.06 0.09 0.04
+          ambientIntensity 0.45
+          emissiveColor 0.10 0.15 0.09
           specularColor 0.00627 0.00627 0.00353
           shininess 0.287
           transparency 0
@@ -4394,15 +4394,15 @@ DEF Navigator Script {
 		try {
 			myDebugAmbient.on = debugOn;
 		} catch (e) {}
-		// Normal mode keeps a harbour-like seabed glow; debug strengthens it
-		// (and turns on DebugAmbient). Turning debug off restores the mild defaults.
+		// Normal mode keeps an always-on seabed glow; debug strengthens it
+		// (and turns on DebugAmbient). Turning debug off restores the defaults.
 		try {
 			if (debugOn) {
 				myUntergrundMaterial.emissiveColor = new SFColor(0.14, 0.22, 0.16);
 				myUntergrundMaterial.ambientIntensity = 0.55;
 			} else {
-				myUntergrundMaterial.emissiveColor = new SFColor(0.06, 0.09, 0.04);
-				myUntergrundMaterial.ambientIntensity = 0.35;
+				myUntergrundMaterial.emissiveColor = new SFColor(0.10, 0.15, 0.09);
+				myUntergrundMaterial.ambientIntensity = 0.45;
 			}
 		} catch (e) {}
 		try {
