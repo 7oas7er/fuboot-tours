@@ -38,6 +38,56 @@
       color: #9ec27a;
       pointer-events: auto;
     }
+    .hud-chrome {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.5rem;
+      max-width: min(22rem, calc(100vw - 24px));
+    }
+    .debug-toggle {
+      appearance: none;
+      margin: 0;
+      padding: 0.45rem 0.85rem;
+      border: 1px solid rgba(200, 212, 192, 0.45);
+      background: rgba(0, 0, 0, 0.72);
+      color: #c8d4c0;
+      font: inherit;
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+    .debug-toggle[aria-pressed="true"] {
+      border-color: #9ec27a;
+      color: #9ec27a;
+    }
+    .debug-toggle:focus-visible {
+      outline: 2px solid #9ec27a;
+      outline-offset: 2px;
+    }
+    .debug-panel {
+      display: none;
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid rgba(200, 212, 192, 0.28);
+      font-family: ui-monospace, "Cascadia Code", Menlo, monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      white-space: pre;
+      pointer-events: none;
+    }
+    .debug-panel.is-on {
+      display: block;
+    }
+    .debug-panel.is-clamped {
+      border-color: #d4a04a;
+      color: #f0d9a8;
+    }
   </style>
 </head>
 <body>
@@ -52,14 +102,83 @@
     tabindex="0">
     <p>Loading FUBoot Tours open-sea world…</p>
   </x3d-canvas>
+  <div class="hud-chrome">
+    <button
+      type="button"
+      class="debug-toggle"
+      id="debug-toggle"
+      aria-pressed="false"
+      aria-controls="debug-panel"
+      title="Toggle navigation debug overlay">
+      Debug
+    </button>
+    <div class="debug-panel" id="debug-panel" hidden aria-live="polite"></div>
+  </div>
   <div class="hint" id="hint">Loading…</div>
   <script>
     const canvas = document.getElementById("world");
     const hint = document.getElementById("hint");
+    const debugToggle = document.getElementById("debug-toggle");
+    const debugPanel = document.getElementById("debug-panel");
+
+    window.fubootDebugWanted = false;
+    window.fubootDebug = { on: false };
 
     function focusCanvas() {
       canvas.focus({ preventScroll: true });
     }
+
+    function fmt(n, digits) {
+      if (typeof n !== "number" || !Number.isFinite(n)) return "—";
+      return n.toFixed(digits);
+    }
+
+    function setDebugEnabled(on) {
+      window.fubootDebugWanted = !!on;
+      debugToggle.setAttribute("aria-pressed", on ? "true" : "false");
+      debugToggle.textContent = on ? "Debug: on" : "Debug";
+      debugPanel.hidden = !on;
+      debugPanel.classList.toggle("is-on", on);
+      if (!on) {
+        debugPanel.classList.remove("is-clamped");
+        debugPanel.textContent = "";
+        window.fubootDebug = { on: false };
+      }
+      // Prefer SAI eventIn when the Script node is ready.
+      try {
+        const nav = canvas.browser?.currentScene?.getNamedNode?.("Navigator");
+        if (nav) nav.set_debug = on;
+      } catch (error) {
+        // window.fubootDebugWanted is polled each Bootsuhr tick as fallback.
+      }
+    }
+
+    function renderDebugPanel() {
+      const d = window.fubootDebug;
+      if (!window.fubootDebugWanted) return;
+      if (!d || !d.on) {
+        debugPanel.textContent = "waiting for Navigator…";
+        debugPanel.classList.remove("is-clamped");
+        return;
+      }
+      const lines = [
+        `clearance  ${fmt(d.clearance, 1)}   (hoehe ${fmt(d.hoehe, 1)} / floor ${fmt(d.floor, 1)})`,
+        `speed      cmd ${fmt(d.speedCmd, 5)}  act ${fmt(d.speedAct, 5)}`,
+        `turn       cmd ${fmt(d.turnCmd, 5)}  act ${fmt(d.turnAct, 5)}`,
+        `diveBias   ${fmt(d.diveBias, 4)}`,
+        `courseLock ${d.idle ? "ON" : "off"}`,
+        `nadir      ${fmt(d.nadirX, 3)} ${fmt(d.nadirY, 3)} ${fmt(d.nadirZ, 3)}`,
+        `rotAngle   ${fmt(d.rotAngleDeg, 1)}°`,
+        d.clamped ? "FLOOR CONTACT / CLAMP ACTIVE" : "floor    clear",
+      ];
+      debugPanel.textContent = lines.join("\n");
+      debugPanel.classList.toggle("is-clamped", !!d.clamped);
+    }
+
+    debugToggle.addEventListener("click", () => {
+      setDebugEnabled(debugToggle.getAttribute("aria-pressed") !== "true");
+      focusCanvas();
+    });
 
     canvas.addEventListener("pointerdown", focusCanvas);
     canvas.addEventListener("click", focusCanvas);
@@ -68,15 +187,23 @@
       focusCanvas();
       hint.innerHTML =
         "Open sea: hover the left strip for forward/back speed; hover the circular pad for turn + dive/rise. " +
-        "Click the pad to lock/unlock course. " +
+        "Click the pad to lock/unlock course. Debug toggle is top-right. " +
         '<a href="harbour/play.html">Harbour scavenger</a>';
       console.info("[FUBoot] welt.wrl ready");
+      if (new URLSearchParams(location.search).has("debug"))
+        setDebugEnabled(true);
     });
 
     canvas.addEventListener("error", (event) => {
       console.error("[FUBoot] X_ITE load error", event);
       hint.textContent = "Load error — see browser console for details.";
     });
+
+    function tick() {
+      renderDebugPanel();
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
   </script>
 </body>
 </html>

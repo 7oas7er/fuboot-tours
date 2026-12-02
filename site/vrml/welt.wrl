@@ -64,6 +64,14 @@ DEF UBoot Transform {
     					}
   					]
 				}
+				# Debug fill — off unless Navigator.set_debug / play-opensea toggle.
+				DEF DebugAmbient DirectionalLight {
+					on FALSE
+					intensity 0.55
+					ambientIntensity 1
+					color 0.75 0.9 0.85
+					direction 0.2 -1 0.15
+				}
 				# Der Blick aus dem HUD
 				DEF Kapitaen Transform {
 					children [
@@ -3879,6 +3887,7 @@ DEF Navigator Script {
 	eventIn SFFloat set_fraction
 	
 	eventIn	SFTime set_collision
+	eventIn SFBool set_debug
 	
 	# Geschwindigkeit
 	eventIn SFBool set_speed_1
@@ -4304,6 +4313,8 @@ DEF Navigator Script {
 	# HUD Knoten
 	field SFNode myHUD USE HUD
 	field SFNode myNav USE Nav
+	field SFNode myDebugAmbient USE DebugAmbient
+	field SFBool debugOn FALSE
 	
 	# Hilfsvariablen
 	field SFRotation oldRot 0 0 0 0
@@ -4366,6 +4377,52 @@ DEF Navigator Script {
 
 	function isOn(value) {
 		return (value == TRUE) || (value == true);
+	}
+
+	function set_debug(value) {
+		debugOn = isOn(value);
+		try {
+			myDebugAmbient.on = debugOn;
+		} catch (e) {}
+		try {
+			window.fubootDebugWanted = debugOn;
+		} catch (e) {}
+		if (!debugOn) {
+			try { window.fubootDebug = { on: false }; } catch (e) {}
+		}
+	}
+
+	function syncDebugWanted() {
+		try {
+			if (typeof window === 'undefined' || window.fubootDebugWanted === undefined)
+				return;
+			var want = isOn(window.fubootDebugWanted);
+			if (want != debugOn) set_debug(want);
+		} catch (e) {}
+	}
+
+	function publishDebug(floorR, clearance, clamped) {
+		if (!debugOn) return;
+		var nadir = radialUp();
+		try {
+			window.fubootDebug = {
+				on: true,
+				hoehe: Hoehe,
+				floor: floorR,
+				clearance: clearance,
+				clamped: clamped,
+				speedCmd: Fahrtgeschwindigkeit,
+				speedAct: aktuelleGeschwindigkeit,
+				turnCmd: Ruderanschlag,
+				turnAct: aktuellesRuder,
+				diveBias: gesamtNeigung,
+				idle: isOn(idle),
+				nadirX: nadir.x,
+				nadirY: nadir.y,
+				nadirZ: nadir.z,
+				rotAngleDeg: oldRot.angle * 180 / Math.PI
+			};
+		} catch (e) {}
 	}
 
 	function set_speed_clean() {
@@ -5328,7 +5385,8 @@ DEF Navigator Script {
 		if (Hoehe < floor) Hoehe = floor;
 	}
 	function set_fraction (frac, tm) {
-		
+		syncDebugWanted();
+
 		Fahrt.angle = aktuelleGeschwindigkeit;
 		aktuelleGeschwindigkeit = aktuelleGeschwindigkeit + 1/30*(Fahrtgeschwindigkeit - aktuelleGeschwindigkeit);
 
@@ -5365,11 +5423,16 @@ DEF Navigator Script {
 			}
 
 		
-			var nextHoehe = Hoehe - (gesamtNeigung*aktuelleGeschwindigkeit*1000);
-			Hoehe = clampDive(Hoehe, nextHoehe);
+			var floorR = seabedRadius(radialUp());
+			var floor = floorR + MinClearance;
+			var desired = Hoehe - (gesamtNeigung*aktuelleGeschwindigkeit*1000);
+			Hoehe = clampDive(Hoehe, desired);
 			ensureAboveSeabed();
 			Position.y = Hoehe;
 			myHUD.set_translation = Position;
+			var clearance = Hoehe - floor;
+			var clamped = (desired < Hoehe - 1e-4) || (clearance <= 1);
+			publishDebug(floorR, clearance, clamped);
 		}
 	}
 	"
