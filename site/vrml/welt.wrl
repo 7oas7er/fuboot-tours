@@ -4414,27 +4414,80 @@ DEF Navigator Script {
 		} catch (e) {}
 	}
 
+	// Apply SFRotation to a vector (same convention as radialUp).
+	function rotateVec(rot, vx, vy, vz) {
+		var ux = rot.x, uy = rot.y, uz = rot.z;
+		var len = Math.sqrt(ux*ux + uy*uy + uz*uz);
+		if (len < 1e-8) return new SFVec3f(vx, vy, vz);
+		ux /= len; uy /= len; uz /= len;
+		var ca = Math.cos(rot.angle), sa = Math.sin(rot.angle);
+		var dot = ux*vx + uy*vy + uz*vz;
+		var cx = uy*vz - uz*vy, cy = uz*vx - ux*vz, cz = ux*vy - uy*vx;
+		return new SFVec3f(
+			vx*ca + cx*sa + ux*dot*(1-ca),
+			vy*ca + cy*sa + uy*dot*(1-ca),
+			vz*ca + cz*sa + uz*dot*(1-ca)
+		);
+	}
+
 	function publishDebug(floorR, clearance, clamped) {
 		if (!debugOn) return;
 		var nadir = radialUp();
+		// Bow forward in unrotated sphere frame (local -Z through oldRot).
+		var fwd = rotateVec(oldRot, 0, 0, -1);
+		var meshDist = Hoehe - floorR;
+		var inside = meshDist < 0;
+		var posX = nadir.x * Hoehe, posY = nadir.y * Hoehe, posZ = nadir.z * Hoehe;
+		var sample = {
+			t: Date.now(),
+			on: true,
+			hoehe: Hoehe,
+			floor: floorR,
+			minClearance: MinClearance,
+			clearance: clearance,
+			meshDist: meshDist,
+			insideMesh: inside,
+			clamped: clamped,
+			speedCmd: Fahrtgeschwindigkeit,
+			speedAct: aktuelleGeschwindigkeit,
+			turnCmd: Ruderanschlag,
+			turnAct: aktuellesRuder,
+			diveBias: gesamtNeigung,
+			neigungCmd: Neigungswinkel,
+			idle: isOn(idle),
+			nadirX: nadir.x,
+			nadirY: nadir.y,
+			nadirZ: nadir.z,
+			fwdX: fwd.x,
+			fwdY: fwd.y,
+			fwdZ: fwd.z,
+			posX: posX,
+			posY: posY,
+			posZ: posZ,
+			rotAxisX: oldRot.x,
+			rotAxisY: oldRot.y,
+			rotAxisZ: oldRot.z,
+			rotAngleDeg: oldRot.angle * 180 / Math.PI
+		};
 		try {
-			window.fubootDebug = {
-				on: true,
-				hoehe: Hoehe,
-				floor: floorR,
-				clearance: clearance,
-				clamped: clamped,
-				speedCmd: Fahrtgeschwindigkeit,
-				speedAct: aktuelleGeschwindigkeit,
-				turnCmd: Ruderanschlag,
-				turnAct: aktuellesRuder,
-				diveBias: gesamtNeigung,
-				idle: isOn(idle),
-				nadirX: nadir.x,
-				nadirY: nadir.y,
-				nadirZ: nadir.z,
-				rotAngleDeg: oldRot.angle * 180 / Math.PI
-			};
+			window.fubootDebug = sample;
+			if (!window.fubootDebugLog) window.fubootDebugLog = [];
+			window.fubootDebugLog.push(sample);
+			if (window.fubootDebugLog.length > 60) window.fubootDebugLog.shift();
+			// Throttled console breadcrumb when inside / clamped.
+			if (inside || clamped) {
+				var now = Date.now();
+				if (!window._fubootDbgLogAt || now - window._fubootDbgLogAt > 1000) {
+					window._fubootDbgLogAt = now;
+					console.info('[FUBoot debug]',
+						inside ? 'INSIDE' : 'CLAMP',
+						'hoehe', Hoehe.toFixed(1),
+						'floor', floorR.toFixed(1),
+						'meshDist', meshDist.toFixed(1),
+						'nadir', nadir.x.toFixed(3), nadir.y.toFixed(3), nadir.z.toFixed(3),
+						'fwd', fwd.x.toFixed(3), fwd.y.toFixed(3), fwd.z.toFixed(3));
+				}
+			}
 		} catch (e) {}
 	}
 
