@@ -41,7 +41,7 @@ distribution `Name` tag, and synthetic probe jobs. Do not mix prod and stg serie
 | `cf_zone` | textbox | Zone tag; Terraform injects from `cloudflare_zone_tag` |
 | `gh_owner` / `gh_repo` | textbox (often hidden) | Terraform injects; used by CI panels + commit annotations |
 
-CloudWatch year / OriginLatency targets hardcode platform DS uid **`cloudwatch-platform`** (not a dashboard variable) — same pattern as Infinity’s default uid.
+CloudWatch year traffic/errors targets hardcode platform DS uid **`cloudwatch-platform`** (not a dashboard variable) — same pattern as Infinity’s default uid.
 
 ## Section order (top → bottom)
 
@@ -49,7 +49,7 @@ Keep this order and these row titles (env-specific hostnames/jobs inside panels)
 
 1. **Traffic — request rate (req/s)** — five fixed windows (see below). CF Adaptive: `count / bucket_seconds` (`datetimeMinute` → `/60`, `datetimeHour` → `/3600`); year CloudWatch: `RATE(m1)` on `AWS/CloudFront` `Requests` Sum via `cloudwatch-platform` (already /s). Use rate, not absolute bucket counts, so hour/day/month y-scales are comparable.
 2. **Errors — 4xx / 5xx (% of requests; CF Adaptive ≤30d; year = CloudWatch)** — y-axis 0–100%. CF Adaptive: one query per panel selecting `ratio { status4xx status5xx }` (Cloudflare's `count(4xx|5xx) / count` per time bucket, 0–1) plotted with unit `percentunit`, no panel transforms. Do **not** split total/4xx/5xx into separate queries + `joinByField` + `calculateField`: the join suffixes field display names with the refId (`total A`, `4xx B`), the by-name lookup misses, and `parseFloat("4xx…")` = 4 yields a flat 400% (pinned at 100%). Year: CloudWatch `5xxErrorRate` Average via `cloudwatch-platform` (already %).
-3. **Latency — origin (CloudFront via `cloudwatch-platform`) + CF `originResponseDurationMs`**
+3. **Latency — CF edge TTFB + origin duration (Adaptive ≤30d; avg + P50/P95)** — hour/day/week/month only (no year panel)
 4. **Synthetics — availability** — site + critical API uptime stats, success/latency charts, check logs
 5. **Cloudflare — volume** — bandwidth, visits, status mix
 6. **Cloudflare — cache & bots** — cache status, verified bots, countries
@@ -67,25 +67,25 @@ Metric tiles use **panel `timeFrom`**, not the dashboard picker alone — so hou
 | Last hour | `now-1h` | Cloudflare Adaptive (`datetimeMinute`) |
 | Last day | `now-1d` | Cloudflare Adaptive (`datetimeHour`) |
 | Last week | `now-7d` | Cloudflare Adaptive (`datetimeHour`) |
-| Last month | `now-29d` | Cloudflare Adaptive (`datetimeHour`) — Free max span ≈ 30d; use **29d** so inclusive bounds stay under `maxDuration`; **no** `datetimeDay_ASC` |
-| Last year | `now-365d` | Live CloudWatch DS `cloudwatch-platform` (AWS retains ~15 months of standard metrics) |
+| Last month | `now-29d` | Cloudflare Adaptive (`datetimeHour`) — Adaptive max span ≈ 30d; use **29d** so inclusive bounds stay under `maxDuration`; **no** `datetimeDay_ASC` |
+| Last year | `now-365d` | Live CloudWatch DS `cloudwatch-platform` (AWS retains ~15 months of standard metrics) — **traffic/errors only**; latency has no year panel |
 
 ## Formatting / layout
 
-- Grid width **24**. Traffic/errors/latency tiles: **h=4, w=8**, **3 per row** (five windows → two rows: 3+2).
+- Grid width **24**. Traffic/errors tiles: **h=4, w=8**, **3 per row** (five windows → two rows: 3+2). Latency: same tile size, four Adaptive windows → two rows (3+1).
 - Timeseries: line width 2, light fill; request/error volume may use bars where the generator does.
 - Legend list at bottom; multi tooltip.
 - Synthetics uptime as **stat** panels; same tile size as metric windows where practical.
 - Prefer env-scoped titles in synthetics (`prod site`, `stg /api/…`).
 
-## Cloudflare Free constraints (do not “fix” by expanding queries)
+## Cloudflare Adaptive constraints (do not “fix” by expanding queries)
 
-- Query **`httpRequestsAdaptiveGroups`** for traffic; **`firewallEventsAdaptive`** (table rows) for firewall — **never** `firewallEventsAdaptiveGroups` on Free.
+- Query **`httpRequestsAdaptiveGroups`** for traffic/latency; **`firewallEventsAdaptive`** (table rows) for firewall — **never** `firewallEventsAdaptiveGroups` on Free (zone `7oas7er.com` is Pro Website, but keep this floor for template clones).
 - Infinity GraphQL query must live in `url_options.body_graphql_query` (and/or `url_options.data`). A top-level `data` field is ignored → empty query → misleading JSONata errors.
 - Fixed-window Infinity panels must use **`${__timeFrom:date:iso}` / `${__timeTo:date:iso}`** (Infinity backend macros). Do **not** use Grafana `${__from}` / `${__to}` — those follow the dashboard picker only, so panel `timeFrom` (hour/day/week/month) is ignored and longer tiles look empty.
 - Filter by `clientRequestHTTPHost` for the env host; zone via `${cf_zone}`.
-- Latency: use `avg.originResponseDurationMs` — Free does **not** entitle edge TTFB (`edgeTimeToFirstByteMs`).
-- Year-window traffic/errors + OriginLatency: query shared CloudWatch DS uid **`cloudwatch-platform`** (platform `shared-obs`, [platform ADR 0004](https://github.com/7oas7er/platform/blob/staging/docs/adr/0004-shared-cloudwatch-datasource.md)). CloudFront: region `us-east-1`, dimensions `DistributionId` + `Region=Global`, account `877710816497`. Traffic year uses `Requests` Sum + metric math `RATE(m1)` → req/s; errors year uses `5xxErrorRate` Average; latency uses `OriginLatency` Average. Do **not** recreate the DS in the app root.
+- Latency: Infinity-only `avg` + quantiles P50/P95 for `edgeTimeToFirstByteMs` and `originResponseDurationMs` (Pro entitles edge TTFB). Do **not** mix empty CloudWatch `OriginLatency` into these panels; Adaptive max span ≈ 30d → no latency year panel.
+- Year-window traffic/errors: query shared CloudWatch DS uid **`cloudwatch-platform`** (platform `shared-obs`, [platform ADR 0004](https://github.com/7oas7er/platform/blob/staging/docs/adr/0004-shared-cloudwatch-datasource.md)). CloudFront: region `us-east-1`, dimensions `DistributionId` + `Region=Global`, account `877710816497`. Traffic year uses `Requests` Sum + metric math `RATE(m1)` → req/s; errors year uses `5xxErrorRate` Average. Do **not** recreate the DS in the app root.
 
 ## CloudWatch scrape (optional / pausable)
 
