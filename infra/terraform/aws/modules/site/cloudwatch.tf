@@ -1,6 +1,14 @@
 # CloudFront distribution metrics live in us-east-1.
 
+# Preserve prod alarm state address after adding count (stg destroys via count = 0).
+moved {
+  from = aws_cloudwatch_metric_alarm.cloudfront_5xx
+  to   = aws_cloudwatch_metric_alarm.cloudfront_5xx[0]
+}
+
 resource "aws_cloudwatch_metric_alarm" "cloudfront_5xx" {
+  count = var.enable_cloudwatch_alarms ? 1 : 0
+
   # CloudFront standard metrics are published only in us-east-1.
   region = "us-east-1"
 
