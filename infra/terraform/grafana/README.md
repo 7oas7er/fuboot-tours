@@ -2,7 +2,7 @@
 
 Observability for FUBoot Tours lives in **Grafana Cloud Free** (synthetics, live CloudWatch panels via platform DS `cloudwatch-platform`, optional CloudWatch scrape, Cloudflare edge analytics via GraphQL, GitHub Actions). Cloudflare stays DNS/edge only — metrics are **pulled into** Grafana; do not add a second monitoring SaaS in Cloudflare.
 
-Year-window traffic/errors and OriginLatency query the **shared** CloudWatch data source uid `cloudwatch-platform` (platform `shared-obs`, [platform ADR 0004](https://github.com/7oas7er/platform/blob/staging/docs/adr/0004-shared-cloudwatch-datasource.md)) — on-demand `GetMetricData`, not scrape→Prometheus.
+Year-window traffic/errors query the **shared** CloudWatch data source uid `cloudwatch-platform` (platform `shared-obs`, [platform ADR 0004](https://github.com/7oas7er/platform/blob/staging/docs/adr/0004-shared-cloudwatch-datasource.md)) — on-demand `GetMetricData`, not scrape→Prometheus. Latency panels are Cloudflare Adaptive only (no year window).
 
 CloudWatch scrape remains available (`enable_cloudwatch_scrape = true` by default in code). After dashboards that use `cloudwatch-platform` are applied, set `enable_cloudwatch_scrape = false` in **gitignored** `terraform.tfvars` and apply this root to pause Cloud Provider GMD idle cost. Org RCP `ManagedAccountResourceControlPolicy` must exempt Grafana Labs account `008923505280` from the outside-org `sts:*` deny, or AssumeRole fails with `aws_authentication_error`.
 
@@ -68,13 +68,13 @@ Platform template (structure / windows / Free limits / new-app checklist):
 | FUBoot Tours — Production | `fuboot.7oas7er.com` / `prod-fuboot-tours-site-distribution` |
 | FUBoot Tours — Staging | `fuboot-stg.7oas7er.com` / `stg-fuboot-tours-site-distribution` |
 
-Top rows use **fixed relative ranges** (hour / day / week / month / year):
+Top rows use **fixed relative ranges** (hour / day / week / month / year for traffic+errors; latency stops at month):
 
 - **Traffic (req/s) / Errors (% of requests)** — Cloudflare GraphQL Adaptive for ≤29d windows (`${__timeFrom}`/`${__timeTo}` so panel `timeFrom` is honored); Errors = Cloudflare `ratio { status4xx status5xx }` (`count(4xx|5xx) / count` per bucket) in one query, unit `percentunit`, no panel transforms (`scripts/probe-cloudflare-graphql.sh` checks the field on the zone). **Year panels query live CloudWatch** (`cloudwatch-platform`: `Requests`→`RATE` for req/s; `5xxErrorRate` Average) with CloudFront `DistributionId` + `Region=Global` in `us-east-1`
-- **Latency** — CloudFront `OriginLatency` via `cloudwatch-platform` + Cloudflare `avg.originResponseDurationMs` (Free does **not** expose edge TTFB)
-- Month window is `now-29d` with hourly buckets (`datetimeDay_ASC` is not a valid Adaptive orderBy; `now-30d` can exceed Free `maxDuration`)
+- **Latency** — Infinity-only Cloudflare Adaptive `avg` + P50/P95 for `edgeTimeToFirstByteMs` and `originResponseDurationMs` (zone Pro entitles edge TTFB). No CloudWatch `OriginLatency` (empty without CF additional metrics); no year panel (Adaptive ≤~30d)
+- Month window is `now-29d` with hourly buckets (`datetimeDay_ASC` is not a valid Adaptive orderBy; `now-30d` can exceed Adaptive `maxDuration`)
 
-Below that: synthetics (env-scoped landing + play pages); Cloudflare volume / cache & bots / paths & firewall; GitHub CI. No dedicated CloudWatch dashboard section — live CW panels sit in the traffic/errors/latency rows.
+Below that: synthetics (env-scoped landing + play pages); Cloudflare volume / cache & bots / paths & firewall; GitHub CI. No dedicated CloudWatch dashboard section — live CW panels sit in the traffic/errors rows.
 
 Infinity GraphQL panels must put the query in `url_options.body_graphql_query` (or `url_options.data`). A top-level `data` field is ignored by the backend parser, so Cloudflare gets an empty query, returns `null`, and Infinity surfaces a misleading “JSONata / paths” frame error.
 
@@ -84,7 +84,7 @@ Regenerate JSON after layout edits:
 python3 infra/terraform/grafana/scripts/generate-env-dashboards.py
 ```
 
-Optional CloudWatch scrape (**900s**): CloudFront Requests/5xxErrorRate/OriginLatency only (no Lambda — archive has no functions). Prefer pausing scrape after live `cloudwatch-platform` panels are applied (`enable_cloudwatch_scrape = false` in tfvars).
+Optional CloudWatch scrape (**900s**): CloudFront Requests/5xxErrorRate/OriginLatency only (no Lambda — archive has no functions; OriginLatency still empty without CF additional metrics). Prefer pausing scrape after live `cloudwatch-platform` panels are applied (`enable_cloudwatch_scrape = false` in tfvars).
 
 ## Apply
 
