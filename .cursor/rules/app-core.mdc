@@ -16,5 +16,6 @@ For a **public web app in one AWS account** (this repo’s template pattern):
 - **Observability**: Grafana Cloud Free only — see `app-observability`. Shared Infinity DS + GitHub **plugin** + CloudWatch DS `cloudwatch-platform` live in platform `shared-obs`; app grafana roots own dashboards/synthetics/optional CloudWatch scrape/per-app GitHub DS only.
 - **Cloudflare-only traffic**: accept only traffic that came through Cloudflare; reject direct origin (CloudFront URL, ALB DNS, etc.). Mechanism may vary; principle matters.
 - **Secrets**: never commit `.tfstate`, `terraform.tfvars`, API tokens, or AWS keys. Local AWS profile `7oas7er`; GitHub Actions uses OIDC. See `SECURITY.md` for leak response.
+- **Cost guardrail**: single source of truth [`7oas7er/platform` `docs/cost-guardrail.md`](https://github.com/7oas7er/platform/blob/main/docs/cost-guardrail.md) (do not copy numbers). Infra/monitoring changes (alarms, CloudWatch/Grafana scrapes or polling, Lambda, Bedrock, always-on resources) must state estimated monthly cost, free-tier impact, and cheaper alternative in the PR; if a request could exceed the target, raise concern + cheaper option **before** implementing.
 - **Prefer small diffs**; match existing patterns.
 - **Agents**: `AGENTS.md`, `README.md`, `docs/adr/`, `SECURITY.md`. New irreversible choice → short ADR under `docs/adr/`.
