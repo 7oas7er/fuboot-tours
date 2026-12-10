@@ -1,8 +1,10 @@
 # FUBoot Tours — Grafana Cloud observability
 
-Observability for FUBoot Tours lives in **Grafana Cloud Free** (synthetics, CloudWatch scrape, Cloudflare edge analytics via GraphQL, GitHub Actions). Cloudflare stays DNS/edge only — metrics are **pulled into** Grafana; do not add a second monitoring SaaS in Cloudflare.
+Observability for FUBoot Tours lives in **Grafana Cloud Free** (synthetics, live CloudWatch panels via platform DS `cloudwatch-platform`, optional CloudWatch scrape, Cloudflare edge analytics via GraphQL, GitHub Actions). Cloudflare stays DNS/edge only — metrics are **pulled into** Grafana; do not add a second monitoring SaaS in Cloudflare.
 
-CloudWatch scrape is enabled by default (`enable_cloudwatch_scrape = true`). Org RCP `ManagedAccountResourceControlPolicy` must exempt Grafana Labs account `008923505280` from the outside-org `sts:*` deny, or AssumeRole fails with `aws_authentication_error`.
+Year-window traffic/errors and OriginLatency query the **shared** CloudWatch data source uid `cloudwatch-platform` (platform `shared-obs`, [platform ADR 0004](https://github.com/7oas7er/platform/blob/staging/docs/adr/0004-shared-cloudwatch-datasource.md)) — on-demand `GetMetricData`, not scrape→Prometheus.
+
+CloudWatch scrape remains available (`enable_cloudwatch_scrape = true` by default in code). After dashboards that use `cloudwatch-platform` are applied, set `enable_cloudwatch_scrape = false` in **gitignored** `terraform.tfvars` and apply this root to pause Cloud Provider GMD idle cost. Org RCP `ManagedAccountResourceControlPolicy` must exempt Grafana Labs account `008923505280` from the outside-org `sts:*` deny, or AssumeRole fails with `aws_authentication_error`.
 
 ## What this root manages
 
@@ -68,11 +70,11 @@ Platform template (structure / windows / Free limits / new-app checklist):
 
 Top rows use **fixed relative ranges** (hour / day / week / month / year):
 
-- **Traffic (req/s) / Errors (% of requests)** — Cloudflare GraphQL Adaptive for ≤29d windows (`${__timeFrom}`/`${__timeTo}` so panel `timeFrom` is honored); Errors = Cloudflare `ratio { status4xx status5xx }` (`count(4xx|5xx) / count` per bucket) in one query, unit `percentunit`, no panel transforms (`scripts/probe-cloudflare-graphql.sh` checks the field on the zone). **Year panels query CloudWatch scrape → Prometheus** (error rates already %; Free retains metrics **14 days** — not a real year unless native CloudWatch DS / Pro)
-- **Latency** — CloudFront `OriginLatency` + Cloudflare `avg.originResponseDurationMs` (Free does **not** expose edge TTFB)
+- **Traffic (req/s) / Errors (% of requests)** — Cloudflare GraphQL Adaptive for ≤29d windows (`${__timeFrom}`/`${__timeTo}` so panel `timeFrom` is honored); Errors = Cloudflare `ratio { status4xx status5xx }` (`count(4xx|5xx) / count` per bucket) in one query, unit `percentunit`, no panel transforms (`scripts/probe-cloudflare-graphql.sh` checks the field on the zone). **Year panels query live CloudWatch** (`cloudwatch-platform`: `Requests`→`RATE` for req/s; `5xxErrorRate` Average) with CloudFront `DistributionId` + `Region=Global` in `us-east-1`
+- **Latency** — CloudFront `OriginLatency` via `cloudwatch-platform` + Cloudflare `avg.originResponseDurationMs` (Free does **not** expose edge TTFB)
 - Month window is `now-29d` with hourly buckets (`datetimeDay_ASC` is not a valid Adaptive orderBy; `now-30d` can exceed Free `maxDuration`)
 
-Below that: synthetics (env-scoped landing + play pages); Cloudflare volume / cache & bots / paths & firewall; GitHub CI. CloudWatch scrape remains for year-window / OriginLatency series only (no dedicated CloudWatch dashboard section).
+Below that: synthetics (env-scoped landing + play pages); Cloudflare volume / cache & bots / paths & firewall; GitHub CI. No dedicated CloudWatch dashboard section — live CW panels sit in the traffic/errors/latency rows.
 
 Infinity GraphQL panels must put the query in `url_options.body_graphql_query` (or `url_options.data`). A top-level `data` field is ignored by the backend parser, so Cloudflare gets an empty query, returns `null`, and Infinity surfaces a misleading “JSONata / paths” frame error.
 
@@ -82,7 +84,7 @@ Regenerate JSON after layout edits:
 python3 infra/terraform/grafana/scripts/generate-env-dashboards.py
 ```
 
-CloudWatch scrape (**900s**): CloudFront Requests/5xxErrorRate/OriginLatency only (no Lambda scrape — archive has no functions). After changing `cloudwatch.tf`, `terraform apply` this root so Grafana re-exports the metric before latency panels fill in.
+Optional CloudWatch scrape (**900s**): CloudFront Requests/5xxErrorRate/OriginLatency only (no Lambda — archive has no functions). Prefer pausing scrape after live `cloudwatch-platform` panels are applied (`enable_cloudwatch_scrape = false` in tfvars).
 
 ## Apply
 
@@ -98,8 +100,8 @@ AWS profile: `7oas7er`. Tokens may also be supplied via `GRAFANA_*` env vars whe
 
 ## Notes
 
-- Set `enable_cloudwatch_scrape = false` in `terraform.tfvars` to remove the Cloud Provider AWS account + scrape job without deleting the IAM role.
+- After applying dashboards that use `cloudwatch-platform`, set `enable_cloudwatch_scrape = false` in `terraform.tfvars` to remove the Cloud Provider AWS account + scrape job without deleting the IAM role (cuts idle GetMetricData).
 - Set `enable_cloudflare_edge = false` to skip Cloudflare zoneTag dashboard wiring; `enable_github_ci = false` skips DS `github-fuboot-tours`.
-- CloudWatch scrape: CloudFront job `us-east-1` only (account still lists both regions; no `AWS/Lambda` job). Interval **900s**. Phase 2 metric keep-list: CF Requests/5xxErrorRate/OriginLatency.
-- Tagged AWS resources (`Name` tags on FUBoot Tours) improve metric discovery.
+- Optional CloudWatch scrape (while still enabled): CloudFront job `us-east-1` only (account still lists both regions; no `AWS/Lambda` job). Interval **900s**. Keep-list: CF Requests/5xxErrorRate/OriginLatency.
+- Live CloudWatch panels need CloudFront **DistributionId** (not just the `Name` tag). IDs are hardcoded in `scripts/generate-env-dashboards.py` from the env `AWS_DISTRIBUTION_ID` / terraform `distribution_id` output.
 - Metrics-only for now — no CloudWatch Logs shipping into Grafana.

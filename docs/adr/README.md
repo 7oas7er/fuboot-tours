@@ -17,4 +17,4 @@ Copied from the Block Drop template where they still apply. Product-specific del
 | [0006](0006-github-env-separation.md) | GitHub Environment separation (`staging` / `production`) |
 | [0007](0007-shared-edge-and-obs-platform.md) | Isolated apps + shared `7oas7er/platform` (edge + obs) |
 
-Overall ownership: [`../architecture.md`](../architecture.md). Canonical platform ADR: [`7oas7er/platform` ADR 0001](https://github.com/7oas7er/platform/blob/main/docs/adr/0001-shared-edge-and-obs.md).
+Overall ownership: [`../architecture.md`](../architecture.md). Canonical platform ADRs: [`7oas7er/platform` ADR 0001](https://github.com/7oas7er/platform/blob/staging/docs/adr/0001-shared-edge-and-obs.md) (shared edge + obs), [ADR 0004](https://github.com/7oas7er/platform/blob/staging/docs/adr/0004-shared-cloudwatch-datasource.md) (shared CloudWatch DS `cloudwatch-platform`).

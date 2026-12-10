@@ -46,7 +46,7 @@ Browser → Cloudflare (custom domain) → inject `X-Origin-Verify` → CloudFro
 
 ## Observability
 
-Grafana Cloud Free only. Dashboards: `fuboot-tours-prod.json` / `fuboot-tours-stg.json` (regenerate via `infra/terraform/grafana/scripts/generate-env-dashboards.py`). Synthetics probe `/`, `/vrml/play-opensea.html`, and `/vrml/harbour/play.html`. Infinity DS + GitHub plugin live in platform shared-obs; this app wires zoneTag + `github-fuboot-tours` DS.
+Grafana Cloud Free only. Dashboards: `fuboot-tours-prod.json` / `fuboot-tours-stg.json` (regenerate via `infra/terraform/grafana/scripts/generate-env-dashboards.py`). Synthetics probe `/`, `/vrml/play-opensea.html`, and `/vrml/harbour/play.html`. Infinity DS, GitHub plugin, and shared CloudWatch DS `cloudwatch-platform` live in platform shared-obs ([platform ADR 0004](https://github.com/7oas7er/platform/blob/staging/docs/adr/0004-shared-cloudwatch-datasource.md)); this app wires zoneTag + `github-fuboot-tours` DS and points CloudWatch panels at that UID (optional scrape remains pausable via `enable_cloudwatch_scrape`).
 
 ## Delivery
 
