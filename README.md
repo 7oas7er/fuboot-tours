@@ -88,7 +88,7 @@ Never commit `.tfstate`, `terraform.tfvars`, API tokens, or AWS keys. Setup note
 
 ## Observability
 
-**Grafana Cloud Free** only: synthetics, CloudWatch scrape, Cloudflare edge analytics (via GraphQL into Grafana), GitHub Actions panels. Do not add a second monitoring SaaS. Dual dashboards: FUBoot Tours — Production / Staging (`fuboot-tours-prod.json` / `fuboot-tours-stg.json`). Synthetics probe `/`, `/vrml/play-opensea.html`, and `/vrml/harbour/play.html`. Shared Infinity + GitHub plugin: platform `shared-obs` (app DS uid `github-fuboot-tours`). Label: `project=fuboot-tours`. Cloudflare remains DNS/edge (plus analytics pulled into Grafana)—not an APM product. Layout: [`docs/grafana-dashboard-template.md`](docs/grafana-dashboard-template.md).
+**Grafana Cloud Free** only: synthetics, live CloudWatch panels (`cloudwatch-platform`), optional CloudWatch scrape, Cloudflare edge analytics (via GraphQL into Grafana), GitHub Actions panels. Do not add a second monitoring SaaS. Dual dashboards: FUBoot Tours — Production / Staging (`fuboot-tours-prod.json` / `fuboot-tours-stg.json`). Synthetics probe `/`, `/vrml/play-opensea.html`, and `/vrml/harbour/play.html`. Shared Infinity + GitHub plugin + CloudWatch DS: platform `shared-obs` (app DS uid `github-fuboot-tours`). Label: `project=fuboot-tours`. Cloudflare remains DNS/edge (plus analytics pulled into Grafana)—not an APM product. Layout: [`docs/grafana-dashboard-template.md`](docs/grafana-dashboard-template.md).
 
 ## Security principles
 
