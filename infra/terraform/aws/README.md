@@ -35,7 +35,7 @@ Examples for `stg`:
 - `stg-fuboot-tours-github-deploy-role`
 - `stg-fuboot-tours-site-oac`
 - `stg-fuboot-tours-site-distribution`
-- `stg-fuboot-tours-site-5xx-alarm`
+- `prod-fuboot-tours-site-5xx-alarm` (prod only; stg skips alarms)
 
 Shared bootstrap: `shared-fuboot-tours-…`. Project tag: `fuboot-tours`.
 
@@ -62,7 +62,7 @@ Private `{env}-fuboot-tours-access-logs-bucket` (SSE-S3, Block Public Access, 90
 
 ## CloudWatch alarms
 
-- CloudFront **5xxErrorRate** > 5% (us-east-1, Global dimension). No Lambda alarms.
+- Metric alarm (module `enable_cloudwatch_alarms`, default `true`; **prod only** — stg sets `false` to free CloudWatch alarm quota; Grafana synthetics remain the primary stg monitor): CloudFront **5xxErrorRate** > 5% (us-east-1, Global dimension). No Lambda alarms.
 
 ## Cloudflare origin verify
 
