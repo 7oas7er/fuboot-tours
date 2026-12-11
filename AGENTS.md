@@ -28,9 +28,14 @@ Public archive of the FU Berlin *Webbasierte 3D* FUBoot Tours VRML mini-game, wi
 - Platform shared-edge secrets + apply **before** enabling CloudFront origin-verify (see `docs/architecture.md`).
 - Never commit `terraform.tfvars`, `.tfstate`, or tokens.
 
+## Cost guardrail
+
+Single source of truth: [`7oas7er/platform` `docs/cost-guardrail.md`](https://github.com/7oas7er/platform/blob/main/docs/cost-guardrail.md) (do not copy numbers here). Any infra or monitoring change (alarms, CloudWatch/Grafana scrapes or polling, Lambda, Bedrock, always-on resources) must state estimated monthly cost, free-tier impact, and cheaper alternative considered in the PR description. If a request could push cost past that target, raise the concern and propose a cheaper option **before** implementing — even when the request asks for it.
+
 ## Definition of done
 
 1. [ ] Change matches the request; no unrelated refactors.
 2. [ ] No secrets staged.
 3. [ ] If asked for a PR: target **`staging`** unless Frank asked for a promote-to-`main` PR.
 4. [ ] Docs updated when operator steps change (README or this file). Optional: `pre-commit install` locally (`.pre-commit-config.yaml`).
+5. [ ] Infra/monitoring PRs (alarms, CloudWatch/Grafana scrapes or polling, Lambda, Bedrock, always-on resources): PR description states estimated monthly cost, free-tier impact, and cheaper alternative considered; if the request could exceed the [platform cost guardrail](https://github.com/7oas7er/platform/blob/main/docs/cost-guardrail.md), concern + cheaper option raised **before** implementing.
