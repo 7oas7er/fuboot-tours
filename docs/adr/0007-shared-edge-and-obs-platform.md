@@ -12,12 +12,13 @@ Sibling apps on zone `7oas7er.com` and one Grafana Cloud Free stack cannot each 
 
 1. **Apps stay isolated repositories** (product + AWS site + DNS + app Grafana).
 2. Shared zone policy and shared Grafana stack objects live in [`7oas7er/platform`](https://github.com/7oas7er/platform) (`shared-edge`, `shared-obs`).
-3. This app’s Cloudflare root is **DNS only**; Grafana root does not create Infinity or install the GitHub plugin.
+3. This app’s Cloudflare root is **DNS only**; Grafana root does not create Infinity, install the GitHub plugin, or recreate the shared CloudWatch DS.
 4. Dependency graph is **app → platform**, never Netrunner → FUBoot Tours (or any app → app).
+5. CloudWatch year traffic/errors panels query platform DS uid **`cloudwatch-platform`** ([platform ADR 0004](https://github.com/7oas7er/platform/blob/staging/docs/adr/0004-shared-cloudwatch-datasource.md)); latency is Cloudflare Adaptive (Infinity) only. Per-app CloudWatch scrape stays optional and can be paused in gitignored tfvars after apply.
 
 ## Consequences
 
 - Origin-verify / cache / rate-limit / SSL changes: edit and apply **platform** `shared-edge`.
-- Infinity / GitHub plugin: **platform** `shared-obs`.
+- Infinity / GitHub plugin / shared CloudWatch DS: **platform** `shared-obs`.
 - Cloning a new app from this template must include platform wiring (see skill `new-app-from-template` and [architecture.md](../architecture.md)).
 - Cursor `app-*` rules document the split; product overlays stay thin.
