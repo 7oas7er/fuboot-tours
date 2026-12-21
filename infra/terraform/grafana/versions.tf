@@ -9,7 +9,7 @@ terraform {
     }
     grafana = {
       source  = "grafana/grafana"
-      version = "~> 4.0"
+      version = "~> 5.3"
     }
     time = {
       source  = "hashicorp/time"
